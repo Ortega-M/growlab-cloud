@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GrowLab | Invernadero Inteligente</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #f1f6f3;
+      --surface: #ffffff;
+      --surface-soft: #f7fbf9;
+      --emerald-950: #05261a;
+      --emerald-900: #0b3b28;
+      --emerald-800: #14532d;
+      --emerald-600: #16a34a;
+      --emerald-500: #22c55e;
+      --emerald-100: #dcfce7;
+      --emerald-50: #f0fdf4;
+      --slate-600: #475569;
+      --slate-400: #94a3b8;
+      --border: #dbeae2;
+      --shadow-card: 0 10px 28px -6px rgba(5, 38, 26, 0.06), 0 4px 12px -4px rgba(5, 38, 26, 0.03);
+      --shadow-hover: 0 20px 38px -10px rgba(22, 163, 74, 0.16);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 5% 2%, rgba(34, 197, 94, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 95% 98%, rgba(16, 185, 129, 0.10) 0%, transparent 42%);
+      color: var(--emerald-950);
+      min-height: 100vh;
+      padding: 26px 18px 44px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container { max-width: 1160px; margin: 0 auto; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-in { animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .delay-1 { animation-delay: 0.07s; }
+    .delay-2 { animation-delay: 0.14s; }
+    .delay-3 { animation-delay: 0.21s; }
+
+    /* Cabecera Principal */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      background: linear-gradient(135deg, #ffffff 0%, #f4fbf7 100%);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 20px 28px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 6px;
+      background: linear-gradient(180deg, var(--emerald-500), var(--emerald-800));
+    }
+
+    .brand { display: flex; align-items: center; gap: 22px; }
+
+    .logo-frame {
+      width: 156px;
+      height: 94px;
+      border-radius: 18px;
+      background: #ffffff;
+      border: 2px solid #bbf7d0;
+      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.12);
+      overflow: hidden;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease;
+    }
+    .logo-frame:hover { transform: scale(1.03); }
+
+    .logo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.08);
+    }
+
+    .brand-info { display: flex; flex-direction: column; gap: 4px; }
+
+    .brand-info h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.8px;
+      color: var(--emerald-950);
+      line-height: 1.05;
+    }
+
+    .brand-info p {
+      font-size: 0.94rem;
+      color: var(--slate-600);
+      font-weight: 500;
+    }
+
+    /* Bloque de Estado ESP32 */
+    .header-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      background: #f8fbf9;
+      padding: 12px 18px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 720px) {
+      .header-meta { align-items: flex-start; width: 100%; }
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--slate-600);
+    }
+    .status-pill.online { color: var(--emerald-800); }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--slate-400);
+    }
+    .online .dot {
+      background: var(--emerald-600);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); }
+      70% { box-shadow: 0 0 0 9px rgba(22, 163, 74, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+    }
+
+    .last-sync {
+      font-size: 0.76rem;
+      color: var(--slate-600);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Barra de Contexto del Cultivo */
+    .crop-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      background: linear-gradient(90deg, var(--emerald-950) 0%, var(--emerald-900) 100%);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 14px 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 20px -6px rgba(5, 38, 26, 0.25);
+    }
+    .crop-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .crop-specs {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: #a7f3d0;
+      font-weight: 600;
+    }
+    .crop-specs span strong { color: #ffffff; }
+
+    /* Cuadrícula de 4 Sensores */
+    .sensors-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      margin-bottom: 26px;
+    }
+    @media (max-width: 960px) {
+      .sensors-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 540px) {
+      .sensors-grid { grid-template-columns: 1fr; }
+    }
+
+    .sensor-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+    }
+
+    .sensor-card::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      transform: skewX(-20deg);
+      transition: left 0.65s ease;
+      pointer-events: none;
+    }
+    .sensor-card:hover::after { left: 160%; }
+
+    .sensor-card:hover {
+      transform: translateY(-5px);
+      box-shadow: var(--shadow-hover);
+      border-color: #bbf7d0;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .sensor-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--slate-600);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      transition: transform 0.3s ease;
+    }
+    .sensor-card:hover .icon-box { transform: scale(1.1); }
+
+    .theme-water .icon-box { background: #e0f2fe; color: #0284c7; }
+    .theme-ph .icon-box { background: #f3e8ff; color: #7e22ce; }
+    .theme-temp .icon-box { background: #ffedd5; color: #ea580c; }
+    .theme-air .icon-box { background: #ccfbf1; color: #0d9488; }
+
+    .sensor-reading {
+      font-size: 2.5rem;
+      font-weight: 800;
+      color: var(--emerald-950);
+      letter-spacing: -1px;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 16px;
+    }
+
+    .bar-wrapper { position: relative; margin-bottom: 12px; }
+    .bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #edf2f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-chip {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--emerald-50);
+      color: var(--emerald-800);
+    }
+    .status-chip.warn {
+      background: #fef3c7;
+      color: #b45309;
+    }
+    .range-hint {
+      font-size: 0.72rem;
+      color: var(--slate-400);
+      font-weight: 600;
+    }
+
+    /* Área Operativa */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1.38fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 26px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #eef5f1;
+    }
+    .panel-title h2 {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--emerald-950);
+    }
+
+    /* Pestañas de Gráfica */
+    .chart-tabs {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--slate-600);
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--emerald-950);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    /* Actuadores */
+    .actuator-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 18px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 12px;
+      transition: all 0.25s ease;
+    }
+    .actuator-row.active-water {
+      border-color: #38bdf8;
+      background: #f0f9ff;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.12);
+    }
+    .actuator-row.active-light {
+      border-color: #c084fc;
+      background: #faf5ff;
+      box-shadow: 0 4px 14px rgba(126, 34, 206, 0.12);
+    }
+
+    .actuator-meta h3 { font-size: 0.96rem; font-weight: 700; color: var(--emerald-950); }
+    .actuator-meta p { font-size: 0.8rem; color: var(--slate-600); margin-top: 2px; font-weight: 500; }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 54px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #cbd5e1;
+      transition: 0.3s;
+      border-radius: 99px;
+    }
+    .slider::before {
+      position: absolute;
+      content: "";
+      height: 22px;
+      width: 22px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 50%;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.18);
+    }
+    input:checked + .slider.water { background-color: #0284c7; }
+    input:checked + .slider.light { background-color: #7e22ce; }
+    input:disabled + .slider { opacity: 0.45; cursor: not-allowed; }
+    input:checked + .slider::before { transform: translateX(24px); }
+
+    /* Automatización */
+    .auto-card {
+      background: linear-gradient(145deg, #f0fdf4, #dcfce7);
+      border: 1px solid #bbf7d0;
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-top: 6px;
+    }
+    .schedule-card {
+      background: linear-gradient(145deg, #f0f9ff, #e0f2fe);
+      border: 1px solid #bae6fd;
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-top: 12px;
+    }
+
+    .auto-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+    .auto-header label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: var(--emerald-800);
+      cursor: pointer;
+    }
+    .schedule-card .auto-header label { color: #0369a1; }
+
+    .auto-header input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--emerald-600);
+      cursor: pointer;
+    }
+    .schedule-card .auto-header input[type="checkbox"] { accent-color: #0284c7; }
+
+    .threshold-pill {
+      background: #ffffff;
+      color: var(--emerald-800);
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 4px 12px;
+      border-radius: 99px;
+      border: 1px solid #86efac;
+    }
+
+    .schedule-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input[type="time"] {
+      background: #ffffff;
+      border: 1px solid #7dd3fc;
+      color: #0369a1;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.88rem;
+      padding: 5px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .duration-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #7dd3fc;
+      color: #0369a1;
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.85rem;
+    }
+
+    .duration-box input[type="number"] {
+      width: 48px;
+      border: none;
+      background: transparent;
+      color: #0369a1;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.88rem;
+      text-align: center;
+      outline: none;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--emerald-600);
+      cursor: pointer;
+      margin: 6px 0;
+    }
+
+    .auto-hint {
+      font-size: 0.77rem;
+      color: #166534;
+      line-height: 1.4;
+      margin-top: 4px;
+    }
+    .schedule-card .auto-hint { color: #075985; }
+
+    .btn-csv {
+      width: 100%;
+      margin-top: auto;
+      padding-top: 14px;
+    }
+    .btn-csv button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: var(--emerald-950);
+      color: #ffffff;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s, transform 0.2s;
+    }
+    .btn-csv button:hover {
+      background: var(--emerald-800);
+      transform: translateY(-2px);
+    }
+
+    .chart-wrapper {
+      flex-grow: 1;
+      display: flex;
+      align-items: center;
+      min-height: 260px;
+    }
+
+    /* Bitácora de actividad en vivo */
+    .activity-box {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid #eef5f1;
+    }
+    .activity-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--slate-600);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    .activity-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 82px;
+      overflow-y: auto;
+    }
+    .activity-list li {
+      font-size: 0.78rem;
+      color: var(--slate-600);
+      background: var(--surface-soft);
+      padding: 6px 12px;
+      border-radius: 8px;
+      border-left: 3px solid var(--emerald-500);
+      font-weight: 500;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 0.82rem;
+      color: var(--slate-600);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Cabecera -->
+    <header class="animate-in">
+      <div class="brand">
+        <div class="logo-frame">
+          <img src="logo.png" alt="Logotipo GrowLab">
+        </div>
+        <div class="brand-info">
+          <h1>GrowLab</h1>
+          <p>Sistema de Monitoreo de Sustrato y Riego Automatizado</p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <div id="statusBadge" class="status-pill">
+          <span class="dot"></span>
+          <span id="statusText">Esperando ESP32...</span>
+        </div>
+        <span class="last-sync" id="lastSync">Sin transmisión activa</span>
+      </div>
+    </header>
+
+    <!-- Banda de Perfil Agronómico -->
+    <div class="crop-banner animate-in delay-1">
+      <div class="crop-title">
+        <span>🌿</span>
+        <span>Módulo Experimental 01 • Cultivo Protegido en Surco</span>
+      </div>
+      <div class="crop-specs">
+        <span>Humedad objetivo: <strong>45% – 75%</strong></span>
+        <span>pH ideal: <strong>5.8 – 6.8</strong></span>
+        <span>Temp. raíz: <strong>18°C – 26°C</strong></span>
+      </div>
+    </div>
+
+    <!-- 4 Tarjetas de Sensores -->
+    <section class="sensors-grid animate-in delay-1">
+      <article class="sensor-card theme-water">
+        <div class="card-header">
+          <span class="sensor-label">Humedad Suelo</span>
+          <div class="icon-box">💧</div>
+        </div>
+        <div class="sensor-reading" id="hs">0 %</div>
+        <div class="bar-wrapper">
+          <div class="bar-bg"><div class="bar-fill" id="barHs" style="width:0%; background:#0ea5e9;"></div></div>
+        </div>
+        <div class="card-footer">
+          <span class="status-chip" id="stHs">Esperando señal</span>
+          <span class="range-hint">0–100%</span>
+        </div>
+      </article>
+
+      <article class="sensor-card theme-ph">
+        <div class="card-header">
+          <span class="sensor-label">pH Sustrato</span>
+          <div class="icon-box">🧪</div>
+        </div>
+        <div class="sensor-reading" id="ph">0</div>
+        <div class="bar-wrapper">
+          <div class="bar-bg"><div class="bar-fill" id="barPh" style="width:0%; background:#8b5cf6;"></div></div>
+        </div>
+        <div class="card-footer">
+          <span class="status-chip" id="stPh">Rango ideal</span>
+          <span class="range-hint">Escala 0–14</span>
+        </div>
+      </article>
+
+      <article class="sensor-card theme-temp">
+        <div class="card-header">
+          <span class="sensor-label">Temp. Sustrato</span>
+          <div class="icon-box">🌡️</div>
+        </div>
+        <div class="sensor-reading" id="ts">0 °C</div>
+        <div class="bar-wrapper">
+          <div class="bar-bg"><div class="bar-fill" id="barTs" style="width:0%; background:#f97316;"></div></div>
+        </div>
+        <div class="card-footer">
+          <span class="status-chip" id="stTs">Sonda RS485</span>
+          <span class="range-hint">18–26 °C</span>
+        </div>
+      </article>
+
+      <article class="sensor-card theme-air">
+        <div class="card-header">
+          <span class="sensor-label">Humedad Aire</span>
+          <div class="icon-box">☁️</div>
+        </div>
+        <div class="sensor-reading" id="ha">65 %</div>
+        <div class="bar-wrapper">
+          <div class="bar-bg"><div class="bar-fill" id="barHa" style="width:65%; background:#14b8a6;"></div></div>
+        </div>
+        <div class="card-footer">
+          <span class="status-chip">✓ Equilibrado</span>
+          <span class="range-hint">Referencia</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Área Operativa -->
+    <section class="workspace animate-in delay-2">
+      <!-- Panel Izquierdo: Controles -->
+      <div class="panel">
+        <div class="panel-title">
+          <h2> Control de Actuadores</h2>
+        </div>
+
+        <div class="actuator-row" id="rowRiego">
+          <div class="actuator-meta">
+            <h3>Bomba de Micro-aspersión</h3>
+            <p id="descRiego">Bomba hidráulica en espera</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="swRiego" onchange="enviarControl('riego')">
+            <span class="slider water"></span>
+          </label>
+        </div>
+
+        <div class="actuator-row" id="rowLuz">
+          <div class="actuator-meta">
+            <h3>Tiras LED de Cultivo</h3>
+            <p id="descLuz">Iluminación suplementaria apagada</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="swLuz" onchange="enviarControl('luz')">
+            <span class="slider light"></span>
+          </label>
+        </div>
+
+        <div class="auto-card">
+          <div class="auto-header">
+            <label><input type="checkbox" id="chkAuto" onchange="cambiarAuto()"> Riego por Humedad</label>
+            <span class="threshold-pill">Umbral: <span id="lblUmbral">45</span>%</span>
+          </div>
+          <input type="range" id="inpUmbral" min="15" max="85" value="45" oninput="document.getElementById('lblUmbral').innerText=this.value" onchange="cambiarUmbral()">
+          <p class="auto-hint">Enciende la bomba automáticamente cuando la humedad del suelo baja del umbral.</p>
+        </div>
+
+        <div class="schedule-card">
+          <div class="auto-header">
+            <label><input type="checkbox" id="chkProg" onchange="cambiarProg()"> Riego Programado</label>
+            <div class="schedule-controls">
+              <input type="time" id="inpHora" value="14:00" onchange="cambiarHora()">
+              <div class="duration-box" title="Duración del riego en segundos">
+                <span>⏱️</span>
+                <input type="number" id="inpDuracion" value="15" min="5" max="600" onchange="cambiarDuracion()">
+                <span>seg</span>
+              </div>
+            </div>
+          </div>
+          <p class="auto-hint" id="hintProg">Activa automáticamente los micro-aspersores durante 15 segundos a la hora indicada.</p>
+        </div>
+
+        <div class="btn-csv">
+          <button onclick="descargarCSV()">📥 Exportar Bitácora CSV</button>
+        </div>
+      </div>
+
+      <!-- Panel Derecho: Gráfica + Bitácora -->
+      <div class="panel">
+        <div class="panel-title">
+          <h2>📈 Evolución del Sustrato</h2>
+          <div class="chart-tabs">
+            <button class="tab-btn active" onclick="filtrarGrafica('todo', this)">Ambas</button>
+            <button class="tab-btn" onclick="filtrarGrafica('humedad', this)">Humedad</button>
+            <button class="tab-btn" onclick="filtrarGrafica('temp', this)">Temperatura</button>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="graficaSensores"></canvas>
+        </div>
+
+        <div class="activity-box">
+          <div class="activity-title">Registro de Eventos Recientes</div>
+          <ul class="activity-list" id="activityLog">
+            <li>Panel inicializado y listo para sincronizar con ESP32.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer class="animate-in delay-3">
+      GrowLab IoT • Prototipo de Invernadero Automatizado • Ingeniería en Sistemas Computacionales
+    </footer>
+  </div>
+
+  <script>
+    let datosHistorial = [];
+    let estadoAnterior = { riego: null, luz: null };
+    const ctx = document.getElementById('graficaSensores').getContext('2d');
+
+    const gradGreen = ctx.createLinearGradient(0, 0, 0, 260);
+    gradGreen.addColorStop(0, 'rgba(22, 163, 74, 0.25)');
+    gradGreen.addColorStop(1, 'rgba(22, 163, 74, 0.0)');
+
+    const gradOrange = ctx.createLinearGradient(0, 0, 0, 260);
+    gradOrange.addColorStop(0, 'rgba(249, 115, 22, 0.22)');
+    gradOrange.addColorStop(1, 'rgba(249, 115, 22, 0.0)');
+
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Humedad Suelo (%)',
+            data: [],
+            borderColor: '#16a34a',
+            backgroundColor: gradGreen,
+            fill: true,
+            borderWidth: 3,
+            pointRadius: 4,
+            pointBackgroundColor: '#16a34a',
+            tension: 0.4
+          },
+          {
+            label: 'Temp. Sustrato (°C)',
+            data: [],
+            borderColor: '#f97316',
+            backgroundColor: gradOrange,
+            fill: true,
+            borderWidth: 3,
+            pointRadius: 4,
+            pointBackgroundColor: '#f97316',
+            tension: 0.4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#062c1e', font: { family: 'Plus Jakarta Sans', weight: '700' } } }
+        },
+        scales: {
+          x: { ticks: { color: '#64748b', font: { weight: '600' } }, grid: { color: '#eef5f1' } },
+          y: { ticks: { color: '#64748b', font: { weight: '600' } }, grid: { color: '#eef5f1' } }
+        }
+      }
+    });
+
+    function filtrarGrafica(modo, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      chart.data.datasets[0].hidden = (modo === 'temp');
+      chart.data.datasets[1].hidden = (modo === 'humedad');
+      chart.update();
+    }
+
+    function registrarEvento(texto) {
+      const lista = document.getElementById('activityLog');
+      const hora = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const li = document.createElement('li');
+      li.innerText = `${hora} — ${texto}`;
+      lista.prepend(li);
+      if (lista.children.length > 6) lista.lastElementChild.remove();
+    }
+
+    async function sincronizar() {
+      try {
+        const res = await fetch('/api/estado');
+        const { estado, historial } = await res.json();
+        datosHistorial = historial;
+
+        const humSuelo = estado.humSuelo ?? 0;
+        const phSuelo = estado.phSuelo ?? 0;
+        const tempSuelo = estado.tempSuelo ?? 0;
+        const humAmb = estado.humAmb ?? 65;
+
+        document.getElementById('hs').innerText = humSuelo + ' %';
+        document.getElementById('barHs').style.width = Math.min(humSuelo, 100) + '%';
+        const stHs = document.getElementById('stHs');
+        if (humSuelo < estado.umbralHumedad) {
+          stHs.innerText = 'Sustrato seco';
+          stHs.className = 'status-chip warn';
+        } else {
+          stHs.innerText = 'Humedad óptima';
+          stHs.className = 'status-chip';
+        }
+
+        document.getElementById('ph').innerText = phSuelo;
+        document.getElementById('barPh').style.width = Math.min((phSuelo / 14) * 100, 100) + '%';
+        const stPh = document.getElementById('stPh');
+        if (phSuelo >= 5.5 && phSuelo <= 6.8) {
+          stPh.innerText = 'pH equilibrado';
+          stPh.className = 'status-chip';
+        } else {
+          stPh.innerText = 'Fuera de rango';
+          stPh.className = 'status-chip warn';
+        }
+
+        document.getElementById('ts').innerText = tempSuelo + ' °C';
+        document.getElementById('barTs').style.width = Math.min((tempSuelo / 45) * 100, 100) + '%';
+        const stTs = document.getElementById('stTs');
+        stTs.innerText = tempSuelo > 30 ? 'Sustrato cálido' : 'Óptima';
+        stTs.className = tempSuelo > 30 ? 'status-chip warn' : 'status-chip';
+
+        document.getElementById('ha').innerText = humAmb + ' %';
+        document.getElementById('barHa').style.width = Math.min(humAmb, 100) + '%';
+
+        if (estadoAnterior.riego !== null && estadoAnterior.riego !== estado.riego) {
+          registrarEvento(estado.riego ? 'Bomba de micro-aspersión ACTIVADA' : 'Bomba de micro-aspersión APAGADA');
+        }
+        if (estadoAnterior.luz !== null && estadoAnterior.luz !== estado.luz) {
+          registrarEvento(estado.luz ? 'Tiras LED de cultivo ENCENDIDAS' : 'Tiras LED de cultivo APAGADAS');
+        }
+        estadoAnterior = { riego: estado.riego, luz: estado.luz };
+
+        const swRiego = document.getElementById('swRiego');
+        swRiego.checked = estado.riego;
+        swRiego.disabled = estado.modoAuto;
+        document.getElementById('rowRiego').className = estado.riego ? 'actuator-row active-water' : 'actuator-row';
+        document.getElementById('descRiego').innerText = estado.riego ? 'Irrigando sustrato activamente' : 'Bomba hidráulica en espera';
+
+        const swLuz = document.getElementById('swLuz');
+        swLuz.checked = estado.luz;
+        document.getElementById('rowLuz').className = estado.luz ? 'actuator-row active-light' : 'actuator-row';
+        document.getElementById('descLuz').innerText = estado.luz ? 'Tiras LED encendidas' : 'Iluminación suplementaria apagada';
+
+        document.getElementById('chkAuto').checked = estado.modoAuto;
+        if (document.activeElement.id !== 'inpUmbral') {
+          document.getElementById('inpUmbral').value = estado.umbralHumedad;
+          document.getElementById('lblUmbral').innerText = estado.umbralHumedad;
+        }
+
+        document.getElementById('chkProg').checked = estado.riegoProgramadoActivo;
+        if (document.activeElement.id !== 'inpHora') {
+          document.getElementById('inpHora').value = estado.horaProgramada;
+        }
+
+        const dur = estado.duracionProgramada ?? 15;
+        if (document.activeElement.id !== 'inpDuracion') {
+          document.getElementById('inpDuracion').value = dur;
+        }
+        document.getElementById('hintProg').innerText = `Activa automáticamente los micro-aspersores durante ${dur} segundos a la hora indicada.`;
+
+        const badge = document.getElementById('statusBadge');
+        const stText = document.getElementById('statusText');
+        const lastSync = document.getElementById('lastSync');
+        if (estado.ultimaActualizacion && (Date.now() - new Date(estado.ultimaActualizacion).getTime()) < 10000) {
+          badge.className = 'status-pill online';
+          stText.innerText = 'ESP32 En Línea';
+          lastSync.innerText = 'Última lectura: ' + new Date(estado.ultimaActualizacion).toLocaleTimeString('es-MX');
+        } else {
+          badge.className = 'status-pill';
+          stText.innerText = 'Esperando ESP32...';
+        }
+
+        chart.data.labels = historial.map(p => p.hora);
+        chart.data.datasets[0].data = historial.map(p => p.humSuelo);
+        chart.data.datasets[1].data = historial.map(p => p.tempSuelo);
+        chart.update('none');
+      } catch (e) {
+        console.error('Error sincronizando:', e);
+      }
+    }
+
+    async function enviarControl(accion) {
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion })
+      });
+      sincronizar();
+    }
+
+    async function cambiarAuto() {
+      const valor = document.getElementById('chkAuto').checked;
+      registrarEvento(valor ? 'Modo automático por humedad ACTIVADO' : 'Modo automático DESACTIVADO');
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'modoAuto', valor })
+      });
+      sincronizar();
+    }
+
+    async function cambiarUmbral() {
+      const valor = document.getElementById('inpUmbral').value;
+      registrarEvento(`Umbral de humedad ajustado a ${valor}%`);
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'umbral', valor })
+      });
+    }
+
+    async function cambiarProg() {
+      const valor = document.getElementById('chkProg').checked;
+      const hora = document.getElementById('inpHora').value;
+      const dur = document.getElementById('inpDuracion').value;
+      registrarEvento(valor ? `Riego programado ACTIVADO (${hora} hrs • ${dur}s)` : 'Riego programado DESACTIVADO');
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'riegoProgramadoActivo', valor })
+      });
+      sincronizar();
+    }
+
+    async function cambiarHora() {
+      const valor = document.getElementById('inpHora').value;
+      registrarEvento(`Hora de riego programado cambiada a ${valor} hrs`);
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'horaProgramada', valor })
+      });
+    }
+
+    async function cambiarDuracion() {
+      const valor = document.getElementById('inpDuracion').value;
+      registrarEvento(`Duración de riego programado ajustada a ${valor} seg`);
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'duracionProgramada', valor })
+      });
+      sincronizar();
+    }
+
+    function descargarCSV() {
+      let csv = 'Hora,Humedad_Suelo_%,pH_Sustrato,Temp_Sustrato_C\n';
+      datosHistorial.forEach(r => {
+        csv += `${r.hora},${r.humSuelo},${r.phSuelo},${r.tempSuelo}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'growlab_bitacora.csv';
+      a.click();
+      registrarEvento('Bitácora CSV exportada');
+    }
+
+    setInterval(sincronizar, 2000);
+    sincronizar();
+  </script>
+</body>
+</html>

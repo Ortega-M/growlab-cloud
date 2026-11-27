@@ -13,7 +13,7 @@
       --surface-soft: #f7fbf9;
       --emerald-950: #05261a;
       --emerald-900: #0b3b28;
-      --emerald-800: #14532d;
+      --emerald-800: #14532d;   
       --emerald-600: #16a34a;
       --emerald-500: #22c55e;
       --emerald-100: #dcfce7;
@@ -675,7 +675,7 @@
       <article class="sensor-card theme-water">
         <div class="card-header">
           <span class="sensor-label">Humedad Suelo</span>
-          <div class="icon-box">💧</div>
+          <div class="icon-box"></div>
         </div>
         <div class="sensor-reading" id="hs">0 %</div>
         <div class="bar-wrapper">
@@ -690,7 +690,7 @@
       <article class="sensor-card theme-ph">
         <div class="card-header">
           <span class="sensor-label">pH Sustrato</span>
-          <div class="icon-box">🧪</div>
+          <div class="icon-box"></div>
         </div>
         <div class="sensor-reading" id="ph">0</div>
         <div class="bar-wrapper">
@@ -705,7 +705,7 @@
       <article class="sensor-card theme-temp">
         <div class="card-header">
           <span class="sensor-label">Temp. Sustrato</span>
-          <div class="icon-box">🌡️</div>
+          <div class="icon-box"></div>
         </div>
         <div class="sensor-reading" id="ts">0 °C</div>
         <div class="bar-wrapper">
@@ -720,7 +720,7 @@
       <article class="sensor-card theme-air">
         <div class="card-header">
           <span class="sensor-label">Humedad Aire</span>
-          <div class="icon-box">☁️</div>
+          <div class="icon-box"></div>
         </div>
         <div class="sensor-reading" id="ha">65 %</div>
         <div class="bar-wrapper">
@@ -1072,5 +1072,106 @@
     setInterval(sincronizar, 2000);
     sincronizar();
   </script>
+  <!-- === HISTORIAL DE EVENTOS (Pegar antes de </body>) === -->
+<div style="max-width:920px;margin:20px auto;padding:16px;background:#161b22;color:#e6edf3;border-radius:12px;border:1px solid #30363d;font-family:sans-serif;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+    <h3 style="margin:0;font-size:16px;">Historial de Eventos (Bomba y LEDs)</h3>
+    <button onclick="descargarEventosCSV()" style="background:#238636;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-weight:bold;">
+      Exportar Eventos CSV
+    </button>
+  </div>
+  <ul id="lista-eventos" style="list-style:none;padding:0;margin:0;max-height:180px;overflow-y:auto;font-size:14px;line-height:1.6;">
+    <li style="color:#8b949e;">Esperando cambios en bomba o LEDs...</li>
+  </ul>
+</div>
+
+<script>
+(function() {
+  const eventos = [];
+  let prevRiego = null, prevLuz = null, ultimoClic = "", tClic = 0;
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button, input[type='checkbox']");
+    if (btn) {
+      ultimoClic = (btn.innerText || btn.id || "").toLowerCase();
+      tClic = Date.now();
+    }
+  });
+
+  function registrarEvento(texto) {
+    const hora = new Date().toLocaleTimeString("es-MX", { hour12: false });
+    eventos.unshift({ hora, texto });
+    const ul = document.getElementById("lista-eventos");
+    if (ul) {
+      ul.innerHTML = eventos.map(ev =>
+        `<li style="border-bottom:1px solid #21262d;padding:4px 0;"><b>${ev.hora}</b> — ${ev.texto}</li>`
+      ).join("");
+    }
+  }
+
+  const fetchOriginal = window.fetch;
+  window.fetch = async function(...args) {
+    const res = await fetchOriginal.apply(this, args);
+    try {
+      const data = await res.clone().json();
+      if (data && typeof data === "object") {
+        const esManual = (Date.now() - tClic) < 3500;
+
+        if (typeof data.riego === "boolean") {
+          if (prevRiego !== null && data.riego !== prevRiego) {
+            if (data.riego) {
+              if (esManual && (ultimoClic.includes("riego") || ultimoClic.includes("bomba"))) {
+                registrarEvento("Se prendió la bomba de riego (Manual)");
+              } else if (data.modo === "programado" || ultimoClic.includes("program")) {
+                registrarEvento("Se activó el riego programado");
+              } else {
+                const hum = data.humSuelo != null ? ` (${data.humSuelo}%)` : "";
+                registrarEvento(`Se activó el riego por humedad${hum}`);
+              }
+            } else {
+              registrarEvento("Se apagó la bomba de riego");
+            }
+          }
+          prevRiego = data.riego;
+        }
+
+        if (typeof data.luz === "boolean") {
+          if (prevLuz !== null && data.luz !== prevLuz) {
+            registrarEvento(data.luz ? "Se encendieron los LEDs" : "Se apagaron los LEDs");
+          }
+          prevLuz = data.luz;
+        }
+      }
+    } catch (_) {}
+    return res;
+  };
+
+  window.descargarEventosCSV = function() {
+    if (!eventos.length) return alert("Aún no hay eventos registrados.");
+    let csv = "\uFEFFHora,Evento\n";
+    eventos.slice().reverse().forEach(ev => {
+      csv += `${ev.hora},"${ev.texto}"\n`;
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = "growlab_eventos.csv";
+    a.click();
+  };
+})();
+</script>
+<!-- === AUTORES DEL PROYECTO (Pegar justo antes de </body>) === -->
+<footer style="max-width:920px;margin:20px auto 32px;padding:16px;background:#161b22;color:#e6edf3;border-radius:12px;border:1px solid #30363d;font-family:sans-serif;text-align:center;">
+  <div style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#8b949e;margin-bottom:10px;font-weight:bold;">
+    Autores del Proyecto — GrowLab
+  </div>
+  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:14px;">
+    <span style="background:#21262d;border:1px solid #30363d;padding:5px 12px;border-radius:20px;">Pedro Ortega Montaño</span>
+    <span style="background:#21262d;border:1px solid #30363d;padding:5px 12px;border-radius:20px;"> Sandra Lizbeth López Ruiz</span>
+    <span style="background:#21262d;border:1px solid #30363d;padding:5px 12px;border-radius:20px;">Carlos Bautista Magaña</span>
+    <span style="background:#21262d;border:1px solid #30363d;padding:5px 12px;border-radius:20px;">Candelaria Amezcua Olivera</span>
+    <span style="background:#21262d;border:1px solid #30363d;padding:5px 12px;border-radius:20px;">Eduardo Torres Santillan</span>
+  </div>
+  </div>
+</footer>
 </body>
 </html>
